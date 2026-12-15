@@ -55,6 +55,7 @@ Each lap shows distance, time, cumulative time, cumulative average pace (the ave
 - **Change a lap's distance** — double-click its distance, type a new value and press Return. Later laps keep their lengths and shift along; the final lap takes up whatever distance is left.
 - **Combine laps** — select two or more rows and click **Combine** (⌘J), or right-click the selection. Everything from the first to the last selected lap becomes one lap.
 - **Show or hide columns** — click **Columns** and tick the ones you want. The choice is remembered.
+- **Reorder columns** — drag a column's header left or right. The order is remembered between launches; **Columns › Reset Order** puts it back to the default.
 - **Start Over** — removes all laps, leaving one lap covering the whole activity.
 
 For example, to analyse a workout of half-mile intervals with quarter-mile recoveries: create laps every 0.25 mi, set the first lap's distance to your warm-up, then combine each pair of quarter-miles that makes up an interval.

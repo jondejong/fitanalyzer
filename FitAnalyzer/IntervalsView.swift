@@ -8,8 +8,13 @@ struct IntervalsView: View {
     @Environment(ActivityStore.self) private var store
     @State private var selection = Set<IntervalLap.ID>()
     @State private var showingColumns = false
+    /// Bumped when the column order is reset, to force the table to rebuild.
+    @State private var layoutGeneration = 0
     /// Raw values of the hidden table columns, comma-separated.
     @AppStorage("intervalHiddenColumns") private var hiddenColumnsRaw = ""
+    /// Column order as arranged by dragging the table's headers. Visibility is
+    /// handled separately by `hiddenColumnsRaw`.
+    @AppStorage("intervalColumnLayout") private var columnLayout: TableColumnCustomization<IntervalLap>
 
     private var hiddenColumns: Set<String> {
         Set(hiddenColumnsRaw.split(separator: ",").map(String.init))
@@ -123,6 +128,11 @@ struct IntervalsView: View {
             HStack {
                 Button("Show All") { hiddenColumnsRaw = "" }
                     .disabled(hiddenColumns.isEmpty)
+                Button("Reset Order") {
+                    columnLayout = TableColumnCustomization()
+                    layoutGeneration += 1
+                }
+                    .help("Put the columns back in their default order")
                 Spacer()
                 Button("Done") { showingColumns = false }
                     .keyboardShortcut(.defaultAction)
@@ -145,7 +155,8 @@ struct IntervalsView: View {
     // MARK: Table
 
     enum Column: String, CaseIterable, Identifiable {
-        case lap, distance, time, cumulativeTime, cumulativeAvgPace, avgPace, avgSpeed, maxPace, maxSpeed, avgHR, maxHR, minHR
+        // Declaration order is the default column order.
+        case lap, distance, time, avgPace, cumulativeTime, cumulativeAvgPace, avgSpeed, maxPace, maxSpeed, avgHR, maxHR, minHR
         var id: String { rawValue }
         var canHide: Bool { self != .lap }
 
@@ -168,17 +179,20 @@ struct IntervalsView: View {
     }
 
     private func table(laps: [IntervalLap], track: IntervalTrack) -> some View {
-        Table(laps, selection: $selection) {
+        Table(laps, selection: $selection, columnCustomization: $columnLayout) {
             TableColumnForEach(visibleColumns) { column in
                 TableColumn(column.title(units)) { (lap: IntervalLap) in
                     cell(column, lap: lap, track: track)
                 }
                 .width(min: column == .lap ? 30 : 50, ideal: column == .lap ? 40 : 100)
+                .customizationID(column.rawValue)
+                // Columns are shown and hidden from the Columns popover, not the header menu.
+                .disabledCustomizationBehavior(.visibility)
             }
         }
         // Rebuild the table when the column set changes so the remaining columns
         // are laid out afresh to fill the width.
-        .id(hiddenColumnsRaw)
+        .id("\(hiddenColumnsRaw)#\(layoutGeneration)")
         .monospacedDigit()
         .contextMenu(forSelectionType: IntervalLap.ID.self) { ids in
             if ids.count > 1, let first = ids.min(), let last = ids.max() {
