@@ -14,6 +14,8 @@ struct IntervalLap: Identifiable {
     var minHeartRate: Double?
 
     var distance: Double { end - start }
+    /// Mean lap time over this lap and all laps before it.
+    var cumulativeAverageTime: TimeInterval { cumulativeTime / Double(id) }
     var avgSpeed: Double? { time > 0 ? distance / time : nil }
 }
 

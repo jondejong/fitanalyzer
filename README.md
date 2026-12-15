@@ -50,7 +50,7 @@ Switching between metric and imperial clears the laps of every open activity, si
 
 ### The lap table
 
-Each lap shows distance, time, cumulative time, average pace, average speed, max pace, max speed, and average, max and min heart rate. Times exclude pauses.
+Each lap shows distance, time, cumulative time, cumulative average time (the mean lap time so far), average pace, average speed, max pace, max speed, and average, max and min heart rate. Times exclude pauses.
 
 - **Change a lap's distance** — double-click its distance, type a new value and press Return. Later laps keep their lengths and shift along; the final lap takes up whatever distance is left.
 - **Combine laps** — select two or more rows and click **Combine** (⌘J), or right-click the selection. Everything from the first to the last selected lap becomes one lap.
