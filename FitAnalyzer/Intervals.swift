@@ -6,6 +6,8 @@ struct IntervalLap: Identifiable {
     let start: Double       // m from the start of the activity
     let end: Double
     let time: TimeInterval  // moving time
+    /// Moving time from the start of the activity to the end of this lap.
+    var cumulativeTime: TimeInterval = 0
     var maxSpeed: Double?   // m/s
     var avgHeartRate: Double?
     var maxHeartRate: Double?
@@ -57,7 +59,9 @@ struct IntervalTrack {
         let bounds = [0] + splits.filter { $0 > 0 && $0 < totalDistance } + [totalDistance]
         return (0..<bounds.count - 1).map { i in
             let start = bounds[i], end = bounds[i + 1]
-            var lap = IntervalLap(id: i + 1, start: start, end: end, time: time(at: end) - time(at: start))
+            let endTime = time(at: end)
+            var lap = IntervalLap(id: i + 1, start: start, end: end, time: endTime - time(at: start))
+            lap.cumulativeTime = endTime
             // Samples with start < distance <= end (the first lap also takes distance 0).
             let from = i == 0 ? 0 : index(atOrAfter: start.nextUp)
             let to = index(atOrAfter: end.nextUp)

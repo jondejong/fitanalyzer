@@ -145,7 +145,7 @@ struct IntervalsView: View {
     // MARK: Table
 
     enum Column: String, CaseIterable, Identifiable {
-        case lap, distance, time, avgPace, avgSpeed, maxPace, maxSpeed, avgHR, maxHR, minHR
+        case lap, distance, time, cumulativeTime, avgPace, avgSpeed, maxPace, maxSpeed, avgHR, maxHR, minHR
         var id: String { rawValue }
         var canHide: Bool { self != .lap }
 
@@ -154,6 +154,7 @@ struct IntervalsView: View {
             case .lap: return "Lap"
             case .distance: return "Distance (\(units.distanceUnit))"
             case .time: return "Time"
+            case .cumulativeTime: return "Cumulative Time"
             case .avgPace: return "Avg Pace"
             case .avgSpeed: return "Avg Speed"
             case .maxPace: return "Max Pace"
@@ -202,6 +203,8 @@ struct IntervalsView: View {
                 .labelsHidden()
         case .time:
             Text(formatDuration(lap.time))
+        case .cumulativeTime:
+            Text(formatDuration(lap.cumulativeTime))
         case .avgPace:
             Text(lap.avgSpeed.map(units.pace) ?? "–")
         case .avgSpeed:
