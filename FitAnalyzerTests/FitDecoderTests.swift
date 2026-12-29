@@ -170,7 +170,7 @@ struct DecodedActivityTests {
         let data = file(
             definition([timestamp, (5, 4, 0x86), heartRate]),
             record(1000, metres: 0, bpm: 120), record(1100, metres: 400, bpm: 140), record(1300, metres: 800, bpm: 160))
-        let activity = try Activity(messages: FitDecoder.decode(data), name: "Test")
+        let activity = try Activity(messages: FitDecoder.decode(data), fileID: "test", name: "Test")
         let laps = IntervalTrack(activity).laps(splits: [400])
         #expect(laps.map(\.time) == [100, 200])
         #expect(laps.map(\.avgHeartRate) == [130, 160])
