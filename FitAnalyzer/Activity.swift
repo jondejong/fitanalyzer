@@ -1,5 +1,6 @@
 import Foundation
 import CoreLocation
+import CryptoKit
 
 /// One point of the recorded track (a FIT `record` message), in SI units.
 struct Sample: Identifiable, Sendable {
@@ -35,6 +36,8 @@ struct Lap: Identifiable, Sendable {
 
 struct Activity: Identifiable, Sendable {
     let id = UUID()
+    /// SHA-256 of the file's contents, so a file is recognised after being moved or renamed.
+    let fileID: String
     let name: String
     let sport: Sport
     /// Variant of the sport, e.g. "Treadmill" or "Virtual"; nil when unremarkable.
@@ -68,10 +71,11 @@ struct Activity: Identifiable, Sendable {
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
         let data = try Data(contentsOf: url)
         let messages = try FitDecoder.decode(data)
-        return try Activity(messages: messages, name: url.deletingPathExtension().lastPathComponent)
+        let fileID = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+        return try Activity(messages: messages, fileID: fileID, name: url.deletingPathExtension().lastPathComponent)
     }
 
-    init(messages: [FitMessage], name: String) throws {
+    init(messages: [FitMessage], fileID: String, name: String) throws {
         // FIT global message numbers
         let sessions = messages.filter { $0.globalNumber == 18 }
         let lapMessages = messages.filter { $0.globalNumber == 19 }
@@ -148,6 +152,7 @@ struct Activity: Identifiable, Sendable {
         // Some apps (e.g. Zwift) write 0 rather than "invalid" for things they don't measure.
         func nonZero(_ value: Double?) -> Double? { value == 0 ? nil : value }
 
+        self.fileID = fileID
         self.name = name
         self.sport = sport
         self.subSport = sessions.first?.number(6).flatMap { Sport.subSportName(Int($0)) }

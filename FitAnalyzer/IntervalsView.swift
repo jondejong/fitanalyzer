@@ -35,10 +35,10 @@ struct IntervalsView: View {
         units == .metric ? [0.5, 1, 2, 5, 10] : [0.25, 0.5, 1, 5]
     }
 
-    private var splits: [Double] { store.intervalSplits[activity.id] ?? [] }
+    private var splits: [Double] { store.savedLaps[activity.fileID, units] }
 
     private func setSplits(_ newValue: [Double]) {
-        store.intervalSplits[activity.id] = newValue
+        store.savedLaps[activity.fileID, units] = newValue
         selection = []
     }
 
@@ -64,6 +64,8 @@ struct IntervalsView: View {
                     .frame(maxWidth: .infinity)
                 }
             }
+            // Each unit system has its own laps, so selected rows don't carry over.
+            .onChange(of: units) { selection = [] }
         }
     }
 
@@ -106,7 +108,7 @@ struct IntervalsView: View {
 
             Button("Start Over", systemImage: "arrow.counterclockwise") { setSplits([]) }
                 .disabled(splits.isEmpty)
-                .help("Remove all laps")
+                .help("Remove all laps made in \(units == .metric ? "metric" : "imperial")")
         }
         .padding(.horizontal, 24)
         .padding(.vertical, 10)

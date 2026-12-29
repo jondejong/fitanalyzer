@@ -19,6 +19,16 @@ open FitAnalyzer.xcodeproj
 
 Then press Run (⌘R) in Xcode. The app is signed to run locally, so no developer account is needed.
 
+## Tests
+
+Press ⌘U in Xcode, or run:
+
+```bash
+xcodebuild test -project FitAnalyzer.xcodeproj -scheme FitAnalyzer -destination 'platform=macOS'
+```
+
+The tests in `FitAnalyzerTests/` cover the FIT decoder and the lap math. GitHub Actions builds the app and runs them on every pull request.
+
 ## Opening activities
 
 Any of these work:
@@ -27,7 +37,7 @@ Any of these work:
 - Drag one or more `.fit` files onto the window
 - In Finder, right-click a `.fit` file and choose **Open With › FitAnalyzer**
 
-Every opened activity is listed in the sidebar. Click one to view it; right-click it and choose **Remove** to close it. Activities are not kept between launches.
+Every opened activity is listed in the sidebar. Click one to view it; right-click it and choose **Remove** to close it. Activities are not kept between launches, but the laps you define for them are.
 
 The **Metric / Imperial** switch in the toolbar changes units everywhere. Runs, walks and hikes show pace; other sports show speed.
 
@@ -40,13 +50,13 @@ The **Metric / Imperial** switch in the toolbar changes units everywhere. Runs, 
 
 ## Intervals tab
 
-The Intervals tab lets you define your own laps, independent of what the device recorded. Laps are held only while the app is open; they are not written back to the file.
+The Intervals tab lets you define your own laps, independent of what the device recorded. Laps are saved on your Mac and come back whenever you open the same file again, even if it has been moved or renamed. They are kept in the app's preferences and never written to the `.fit` file. Removing an activity from the sidebar keeps its laps; to delete them, use **Start Over**.
 
 ### Creating laps
 
 Choose **Create Laps** and pick a distance: every 0.25, 0.5, 1 or 5 miles, or in metric every 0.5, 1, 2, 5 or 10 km. You can also start from **Laps Recorded in File**. Choosing again replaces the current laps.
 
-Switching between metric and imperial clears the laps of every open activity, since they were defined in the other unit.
+Metric and imperial laps are kept separately, since round distances in one unit aren't round in the other. Switching units shows the laps you made in that unit, if any, and switching back brings the others back unchanged.
 
 ### The lap table
 
@@ -56,7 +66,7 @@ Each lap shows distance, time, cumulative time, cumulative average pace (the ave
 - **Combine laps** — select two or more rows and click **Combine** (⌘J), or right-click the selection. Everything from the first to the last selected lap becomes one lap.
 - **Show or hide columns** — click **Columns** and tick the ones you want. The choice is remembered.
 - **Reorder columns** — drag a column's header left or right. The order is remembered between launches; **Columns › Reset Order** puts it back to the default.
-- **Start Over** — removes all laps, leaving one lap covering the whole activity.
+- **Start Over** — removes all laps made in the current unit, leaving one lap covering the whole activity.
 
 For example, to analyse a workout of half-mile intervals with quarter-mile recoveries: create laps every 0.25 mi, set the first lap's distance to your warm-up, then combine each pair of quarter-miles that makes up an interval.
 
@@ -74,10 +84,11 @@ Selecting rows in the table highlights those laps in both charts.
 | `FitAnalyzer/FitDecoder.swift` | Decodes the FIT binary format into messages |
 | `FitAnalyzer/Activity.swift` | Builds an activity (samples, laps, summary) from decoded messages |
 | `FitAnalyzer/Intervals.swift` | Cuts an activity into laps at arbitrary distances |
+| `FitAnalyzer/SavedLaps.swift` | Keeps user-defined laps between launches |
 | `FitAnalyzer/ContentView.swift` | Window, sidebar and file opening |
 | `FitAnalyzer/ActivityDetailView.swift` | Overview tab |
 | `FitAnalyzer/IntervalsView.swift`, `IntervalCharts.swift` | Intervals tab |
 | `FitAnalyzer/Units.swift` | Unit conversion and formatting |
-| `Tests/main.swift` | Command-line checks of lap cutting; the command to run them is at the top of the file |
+| `FitAnalyzerTests/` | Unit tests |
 
 Sample `.fit` files for local testing go in `test-data/`, which is ignored by git because activity files usually contain personal GPS tracks.
