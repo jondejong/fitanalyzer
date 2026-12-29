@@ -6,9 +6,20 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXContainerItemProxy section */
+		F17A00000000000000000020 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = F17A00000000000000000009 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = F17A00000000000000000006;
+			remoteInfo = FitAnalyzer;
+		};
+/* End PBXContainerItemProxy section */
+
 /* Begin PBXFileReference section */
 		F17A00000000000000000001 /* FitAnalyzer.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = FitAnalyzer.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		F17A00000000000000000010 /* FitAnalyzer-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "FitAnalyzer-Info.plist"; sourceTree = "<group>"; };
+		F17A00000000000000000021 /* FitAnalyzerTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = FitAnalyzerTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -17,10 +28,22 @@
 			path = FitAnalyzer;
 			sourceTree = "<group>";
 		};
+		F17A00000000000000000022 /* FitAnalyzerTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = FitAnalyzerTests;
+			sourceTree = "<group>";
+		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
 		F17A00000000000000000003 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F17A00000000000000000023 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -34,6 +57,7 @@
 			isa = PBXGroup;
 			children = (
 				F17A00000000000000000002 /* FitAnalyzer */,
+				F17A00000000000000000022 /* FitAnalyzerTests */,
 				F17A00000000000000000010 /* FitAnalyzer-Info.plist */,
 				F17A00000000000000000005 /* Products */,
 			);
@@ -43,6 +67,7 @@
 			isa = PBXGroup;
 			children = (
 				F17A00000000000000000001 /* FitAnalyzer.app */,
+				F17A00000000000000000021 /* FitAnalyzerTests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -72,6 +97,29 @@
 			productReference = F17A00000000000000000001 /* FitAnalyzer.app */;
 			productType = "com.apple.product-type.application";
 		};
+		F17A00000000000000000026 /* FitAnalyzerTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = F17A00000000000000000028 /* Build configuration list for PBXNativeTarget "FitAnalyzerTests" */;
+			buildPhases = (
+				F17A00000000000000000024 /* Sources */,
+				F17A00000000000000000023 /* Frameworks */,
+				F17A00000000000000000025 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				F17A00000000000000000027 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				F17A00000000000000000022 /* FitAnalyzerTests */,
+			);
+			name = FitAnalyzerTests;
+			packageProductDependencies = (
+			);
+			productName = FitAnalyzerTests;
+			productReference = F17A00000000000000000021 /* FitAnalyzerTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -84,6 +132,10 @@
 				TargetAttributes = {
 					F17A00000000000000000006 = {
 						CreatedOnToolsVersion = 26.0;
+					};
+					F17A00000000000000000026 = {
+						CreatedOnToolsVersion = 26.0;
+						TestTargetID = F17A00000000000000000006;
 					};
 				};
 			};
@@ -102,12 +154,20 @@
 			projectRoot = "";
 			targets = (
 				F17A00000000000000000006 /* FitAnalyzer */,
+				F17A00000000000000000026 /* FitAnalyzerTests */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
 		F17A00000000000000000008 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F17A00000000000000000025 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -124,7 +184,22 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		F17A00000000000000000024 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		F17A00000000000000000027 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = F17A00000000000000000006 /* FitAnalyzer */;
+			targetProxy = F17A00000000000000000020 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		F17A0000000000000000000D /* Debug */ = {
@@ -226,6 +301,40 @@
 			};
 			name = Release;
 		};
+		F17A00000000000000000029 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.jondejong.FitAnalyzerTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/FitAnalyzer.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/FitAnalyzer";
+			};
+			name = Debug;
+		};
+		F17A0000000000000000002A /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.jondejong.FitAnalyzerTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/FitAnalyzer.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/FitAnalyzer";
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -243,6 +352,15 @@
 			buildConfigurations = (
 				F17A0000000000000000000F /* Debug */,
 				F17A00000000000000000011 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		F17A00000000000000000028 /* Build configuration list for PBXNativeTarget "FitAnalyzerTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F17A00000000000000000029 /* Debug */,
+				F17A0000000000000000002A /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
