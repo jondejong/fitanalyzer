@@ -78,5 +78,6 @@ Selecting rows in the table highlights those laps in both charts.
 | `FitAnalyzer/ActivityDetailView.swift` | Overview tab |
 | `FitAnalyzer/IntervalsView.swift`, `IntervalCharts.swift` | Intervals tab |
 | `FitAnalyzer/Units.swift` | Unit conversion and formatting |
+| `Tests/main.swift` | Command-line checks of lap cutting; the command to run them is at the top of the file |
 
 Sample `.fit` files for local testing go in `test-data/`, which is ignored by git because activity files usually contain personal GPS tracks.
