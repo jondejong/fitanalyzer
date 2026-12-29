@@ -89,7 +89,8 @@ struct FitEncoderTests {
         // The developer field held each record's original second.
         let bytes = [UInt8](data)
         let seconds = records.compactMap { $0.raw.map { Int(bytes[$0.range.upperBound - 2]) } }
-        #expect(seconds.prefix(62) == [0] + Array(1...60) + [91])
+        let expected: [Int] = Array(0...60) + Array(91...150)
+        #expect(seconds == expected)
         #expect(messages.first?.globalNumber == 0)
         #expect(messages.first?.number(3) == 987_654)
     }
