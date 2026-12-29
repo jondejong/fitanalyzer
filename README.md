@@ -2,7 +2,7 @@
 
 A Mac app for looking at `.fit` activity files — the format written by Garmin watches, Zwift and most other fitness devices and apps. Open a file to see its summary, route and charts, then cut the activity into your own laps to compare intervals.
 
-Files are only read, never modified, and nothing leaves your Mac except map tile requests to Apple Maps.
+Files are only read, never modified. The app talks to the internet only for map tiles from Apple Maps and, if you connect your account, to read your own activities from Strava.
 
 ## Requirements
 
@@ -40,6 +40,29 @@ Any of these work:
 Every opened activity is listed in the sidebar. Click one to view it; right-click it and choose **Remove** to close it. Activities are not kept between launches, but the laps you define for them are.
 
 The **Metric / Imperial** switch in the toolbar changes units everywhere. Runs, walks and hikes show pace; other sports show speed.
+
+## Importing from Strava
+
+FitAnalyzer can import activities straight from your Strava account. Strava's API provides the recorded data (GPS, pace, heart rate, cadence, power and laps), not the original `.fit` file, so an imported activity can differ slightly from its file: moving time is based on Strava's moving / not moving flag rather than the watch's timer stops. When you want the real file, click **View on Strava** and choose **Export Original** on the activity's page, then open the download as usual.
+
+### One-time setup
+
+Strava requires every app to have its own API key, and creating one needs a Strava subscription.
+
+1. On Strava's website, open [API settings](https://www.strava.com/settings/api). If you already have an application there, use it: Strava shows your existing one instead of offering to create another. Otherwise create one; any name (without "Strava" in it) and website will do.
+2. Leave **Authorization Callback Domain** as it is. Strava always accepts `localhost`, which is what FitAnalyzer uses, so an existing application keeps working for whatever else uses it. For a new application, enter `localhost`.
+3. In FitAnalyzer, open **Settings** (⌘,), paste the **Client ID** and **Client Secret**, and click **Save Key**.
+4. Click **Connect with Strava**, sign in on Strava's page and approve access. FitAnalyzer never sees your password and asks only to read your activities.
+
+The key and sign-in are stored only in your Mac's Keychain. They are never written to the app's preferences or to this repository, so there is no key file to keep out of git. macOS may ask for permission to use the Keychain item, particularly after rebuilding the app in Xcode.
+
+**Disconnect** withdraws the app's access on Strava and deletes the sign-in; **Remove Key** also deletes the client ID and secret.
+
+### Importing
+
+Choose **File › Import from Strava…** (⇧⌘I) or the toolbar button, select one or more activities and click **Import**. **Load More** shows older activities. Imported activities appear in the sidebar like opened files, and laps you define for them come back when you import the same activity again. Laps are not shared between an imported activity and its `.fit` file.
+
+Strava allows about 100 requests every 15 minutes and 1,000 a day; each import uses three.
 
 ## Overview tab
 
@@ -85,6 +108,11 @@ Selecting rows in the table highlights those laps in both charts.
 | `FitAnalyzer/Activity.swift` | Builds an activity (samples, laps, summary) from decoded messages |
 | `FitAnalyzer/Intervals.swift` | Cuts an activity into laps at arbitrary distances |
 | `FitAnalyzer/SavedLaps.swift` | Keeps user-defined laps between launches |
+| `FitAnalyzer/SecretStore.swift` | Keychain storage for the Strava key and sign-in |
+| `FitAnalyzer/StravaAPI.swift` | Strava's addresses, sign-in exchange and error handling |
+| `FitAnalyzer/StravaAccount.swift` | The connected account: tokens, refresh, reading activities |
+| `FitAnalyzer/StravaActivity.swift` | Builds an activity from Strava's data |
+| `FitAnalyzer/StravaSettingsView.swift`, `StravaImportView.swift` | Settings window and import sheet |
 | `FitAnalyzer/ContentView.swift` | Window, sidebar and file opening |
 | `FitAnalyzer/ActivityDetailView.swift` | Overview tab |
 | `FitAnalyzer/IntervalsView.swift`, `IntervalCharts.swift` | Intervals tab |

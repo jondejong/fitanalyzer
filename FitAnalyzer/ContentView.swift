@@ -40,6 +40,7 @@ struct ContentView: View {
                     Text("Drop .fit files here, or choose them from disk.")
                 } actions: {
                     Button("Open…") { store.isImporting = true }
+                    Button("Import from Strava…") { store.isImportingFromStrava = true }
                 }
             }
         }
@@ -54,6 +55,13 @@ struct ContentView: View {
                 Button("Open", systemImage: "plus") { store.isImporting = true }
                     .help("Open FIT files")
             }
+            ToolbarItem {
+                Button("Import from Strava", systemImage: "square.and.arrow.down") { store.isImportingFromStrava = true }
+                    .help("Import activities from Strava")
+            }
+        }
+        .sheet(isPresented: $store.isImportingFromStrava) {
+            StravaImportView(units: units)
         }
         .fileImporter(isPresented: $store.isImporting, allowedContentTypes: [.fit], allowsMultipleSelection: true) { result in
             if case .success(let urls) = result { store.open(urls) }
@@ -108,4 +116,5 @@ private struct ActivityRow: View {
 #Preview {
     ContentView()
         .environment(ActivityStore())
+        .environment(StravaAccount.shared)
 }
