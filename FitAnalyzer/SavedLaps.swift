@@ -26,3 +26,24 @@ struct SavedLaps {
         }
     }
 }
+
+/// Which stopped time was removed from each activity, kept between launches like its laps.
+struct SavedTrims {
+    private static let defaultsKey = "savedTrims"
+
+    private let defaults: UserDefaults
+    private var modes: [String: String]
+
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        modes = defaults.dictionary(forKey: Self.defaultsKey) as? [String: String] ?? [:]
+    }
+
+    subscript(fileID: String) -> TrimMode {
+        get { modes[fileID].flatMap(TrimMode.init) ?? .none }
+        set {
+            modes[fileID] = newValue == .none ? nil : newValue.rawValue
+            defaults.set(modes, forKey: Self.defaultsKey)
+        }
+    }
+}

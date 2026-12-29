@@ -6,7 +6,10 @@ struct ActivityDetailView: View {
     let activity: Activity
     let units: UnitSystem
 
+    @Environment(ActivityStore.self) private var store
     @State private var xAxis: XAxis = .time
+    @State private var exportFile: FitFile?
+    @State private var exportError: String?
     @AppStorage("detailTab") private var tab: Tab = .overview
 
     enum Tab: String, CaseIterable, Identifiable {
@@ -34,7 +37,67 @@ struct ActivityDetailView: View {
                 }
                 .pickerStyle(.segmented)
             }
+            ToolbarItem { trimMenu }
+            ToolbarItem {
+                Menu("Export", systemImage: "square.and.arrow.up") {
+                    Button("Export as FIT…") { store.isExporting = true }
+                    Button("Upload to Strava…") { store.isUploadingToStrava = true }
+                }
+                .disabled(!store.canExport)
+                .help("Save this activity as a new FIT file, or post it to Strava")
+            }
         }
+        .onChange(of: store.isExporting) { _, exporting in
+            guard exporting else { return }
+            store.isExporting = false
+            do {
+                exportFile = FitFile(data: try FitEncoder.encode(activity, splits: splits))
+            } catch {
+                exportError = error.localizedDescription
+            }
+        }
+        .fileExporter(isPresented: Binding(get: { exportFile != nil }, set: { if !$0 { exportFile = nil } }),
+                      document: exportFile, contentType: .fit,
+                      defaultFilename: "\(activity.name.replacing("/", with: "-")) (edited)") { result in
+            if case .failure(let error) = result { exportError = error.localizedDescription }
+        }
+        .alert("Couldn't Export Activity", isPresented: Binding(
+            get: { exportError != nil }, set: { if !$0 { exportError = nil } }
+        )) {
+            Button("OK") {}
+        } message: {
+            Text(exportError ?? "")
+        }
+        .sheet(isPresented: Binding(get: { store.isUploadingToStrava }, set: { store.isUploadingToStrava = $0 })) {
+            StravaUploadView(activity: activity, splits: splits)
+        }
+    }
+
+    /// The laps shown on the Intervals tab, which are the ones exported.
+    private var splits: [Double] { store.savedLaps[activity.fileID, units] }
+
+    // MARK: Stopped time
+
+    @ViewBuilder private var trimMenu: some View {
+        let edit = store.edit(of: activity.id)
+        Menu("Stopped Time", systemImage: "scissors") {
+            Picker("Stopped Time", selection: Binding(
+                get: { edit?.mode ?? .none },
+                set: { store.setTrim($0, for: activity.id) }
+            )) {
+                Text("Keep Everything").tag(TrimMode.none)
+                trimOption("Remove at the End", .end, edit: edit)
+                trimOption("Remove Everywhere", .all, edit: edit)
+            }
+            .pickerStyle(.inline)
+            .labelsHidden()
+        }
+        .help("Remove pauses and time spent standing still")
+    }
+
+    private func trimOption(_ title: String, _ mode: TrimMode, edit: ActivityEdit?) -> some View {
+        let amount = edit?.removable[mode]
+        return Text("\(title) (\(amount.map(formatDuration) ?? "none found"))").tag(mode)
     }
 
     private var overview: some View {
@@ -65,6 +128,12 @@ struct ActivityDetailView: View {
                     .font(.title.bold())
                 if let start = activity.startTime {
                     Text(start.formatted(date: .complete, time: .shortened))
+                        .foregroundStyle(.secondary)
+                }
+                if let edit = store.edit(of: activity.id), let removed = edit.removable[edit.mode] {
+                    Label("\(formatDuration(removed)) of stopped time removed\(edit.mode == .end ? " from the end" : "")",
+                          systemImage: "scissors")
+                        .font(.callout)
                         .foregroundStyle(.secondary)
                 }
             }

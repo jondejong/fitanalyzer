@@ -8,6 +8,9 @@ struct IntervalLap: Identifiable {
     let time: TimeInterval  // moving time
     /// Moving time from the start of the activity to the end of this lap.
     var cumulativeTime: TimeInterval = 0
+    /// Elapsed time (pauses included) at the start and end of the lap.
+    var startElapsed: TimeInterval = 0
+    var endElapsed: TimeInterval = 0
     var maxSpeed: Double?   // m/s
     var avgHeartRate: Double?
     var maxHeartRate: Double?
@@ -44,14 +47,14 @@ struct IntervalTrack {
         return low
     }
 
-    /// Moving time at which `distance` was reached, interpolated between samples.
-    private func time(at distance: Double) -> TimeInterval {
+    /// Moving (or elapsed) time at which `distance` was reached, interpolated between samples.
+    private func time(at distance: Double, _ clock: KeyPath<Sample, TimeInterval> = \.moving) -> TimeInterval {
         guard !samples.isEmpty else { return 0 }
         let i = index(atOrAfter: distance)
-        if i >= samples.count { return samples[samples.count - 1].moving }
-        let d1 = distances[i], t1 = samples[i].moving
+        if i >= samples.count { return samples[samples.count - 1][keyPath: clock] }
+        let d1 = distances[i], t1 = samples[i][keyPath: clock]
         let d0 = i > 0 ? distances[i - 1] : 0
-        let t0 = i > 0 ? samples[i - 1].moving : 0
+        let t0 = i > 0 ? samples[i - 1][keyPath: clock] : 0
         guard d1 > d0 else { return t1 }
         return t0 + (t1 - t0) * (distance - d0) / (d1 - d0)
     }
@@ -64,6 +67,8 @@ struct IntervalTrack {
             let endTime = time(at: end)
             var lap = IntervalLap(id: i + 1, start: start, end: end, time: endTime - time(at: start))
             lap.cumulativeTime = endTime
+            lap.startElapsed = time(at: start, \.elapsed)
+            lap.endElapsed = time(at: end, \.elapsed)
             // Samples with start < distance <= end (the first lap also takes distance 0).
             let from = i == 0 ? 0 : index(atOrAfter: start.nextUp)
             let to = index(atOrAfter: end.nextUp)

@@ -6,6 +6,21 @@ extension Color {
     static let strava = Color(red: 252 / 255, green: 82 / 255, blue: 0)
 }
 
+extension StravaAccount {
+    /// Shows Strava's sign-in page and completes the sign-in. Does nothing if the user closes it.
+    func signIn(with session: WebAuthenticationSession, forUpload: Bool = false) async throws {
+        let page = try beginSignIn(forUpload: forUpload)
+        let callback: URL
+        do {
+            callback = try await session.authenticate(
+                using: page, callback: .customScheme(StravaAPI.callbackScheme), additionalHeaderFields: [:])
+        } catch let error as ASWebAuthenticationSessionError where error.code == .canceledLogin {
+            return
+        }
+        try await finishSignIn(callback: callback)
+    }
+}
+
 /// Settings › Strava: where the API key is entered and the account connected.
 struct StravaSettingsView: View {
     @Environment(StravaAccount.self) private var account
@@ -63,7 +78,7 @@ struct StravaSettingsView: View {
                     Button("Disconnect") { run { try await account.disconnect() } }
                 } else {
                     Text(account.hasCredentials
-                         ? "Not connected. You'll sign in on Strava's own page; FitAnalyzer never sees your password and only asks to read your activities."
+                         ? "Not connected. You'll sign in on Strava's own page; FitAnalyzer never sees your password and only asks to read your activities. Permission to upload is asked for separately, the first time you use it."
                          : "Save your key first, then connect your account.")
                         .font(.callout)
                         .foregroundStyle(.secondary)
@@ -107,15 +122,7 @@ struct StravaSettingsView: View {
     }
 
     private func connect() async throws {
-        let page = try account.beginSignIn()
-        let callback: URL
-        do {
-            callback = try await webAuthenticationSession.authenticate(
-                using: page, callback: .customScheme(StravaAPI.callbackScheme), additionalHeaderFields: [:])
-        } catch let error as ASWebAuthenticationSessionError where error.code == .canceledLogin {
-            return
-        }
-        try await account.finishSignIn(callback: callback)
+        try await account.signIn(with: webAuthenticationSession)
     }
 
     private func run(_ work: @escaping () async throws -> Void) {

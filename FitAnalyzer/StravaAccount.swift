@@ -1,7 +1,7 @@
 import Foundation
 import Observation
 
-/// The user's Strava connection: their API key, the sign-in, and reading activities.
+/// The user's Strava connection: their API key, the sign-in, and reading and uploading activities.
 ///
 /// The client ID, client secret and tokens are kept only in the Keychain. Nothing
 /// is read from it until `load()` is first called, so launching the app never
@@ -17,23 +17,28 @@ final class StravaAccount {
     @ObservationIgnored private let store: SecretStore
     @ObservationIgnored private let api: StravaAPI
     @ObservationIgnored private let now: () -> Date
+    @ObservationIgnored private let wait: (Duration) async throws -> Void
     /// The `state` of the sign-in in progress, checked when Strava redirects back.
     @ObservationIgnored private var pendingState: String?
+    @ObservationIgnored private var pendingSignInIsForUpload = false
     /// The refresh in flight, shared so two requests never spend the same refresh token.
     @ObservationIgnored private var refreshTask: Task<StravaTokens, Error>?
 
     init(
         store: SecretStore = KeychainStore(service: "com.jondejong.FitAnalyzer", account: "strava"),
         transport: HTTPTransport = URLSessionTransport(),
-        now: @escaping () -> Date = Date.init
+        now: @escaping () -> Date = Date.init,
+        wait: @escaping (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
     ) {
         self.store = store
         self.api = StravaAPI(transport: transport)
         self.now = now
+        self.wait = wait
     }
 
     var hasCredentials: Bool { secrets.credentials != nil }
     var isConnected: Bool { secrets.credentials != nil && secrets.tokens != nil }
+    var canUpload: Bool { isConnected && secrets.canUpload == true }
     var clientID: String { secrets.credentials?.clientID ?? "" }
     var athleteName: String? { secrets.athleteName }
 
@@ -81,11 +86,13 @@ final class StravaAccount {
     // MARK: Sign-in
 
     /// Starts a sign-in and returns the page on strava.com to show the user.
-    func beginSignIn() throws -> URL {
+    /// Permission to upload is asked for only when it is needed.
+    func beginSignIn(forUpload: Bool = false) throws -> URL {
         guard let credentials = secrets.credentials else { throw StravaError.notConfigured }
         let state = UUID().uuidString
         pendingState = state
-        return api.authorizationURL(clientID: credentials.clientID, state: state)
+        pendingSignInIsForUpload = forUpload
+        return api.authorizationURL(clientID: credentials.clientID, state: state, forUpload: forUpload)
     }
 
     /// Completes a sign-in with the address Strava redirected the user back to.
@@ -94,8 +101,12 @@ final class StravaAccount {
         guard let state = pendingState else { throw StravaError.signInFailed }
         pendingState = nil
         let code = try StravaAPI.code(fromCallback: callback, state: state)
+        let canUpload = StravaAPI.scopes(fromCallback: callback).contains("activity:write")
+        // Stop here if it was refused, which leaves any existing sign-in working.
+        if pendingSignInIsForUpload, !canUpload { throw StravaError.missingUploadPermission }
         let result = try await api.exchange(code: code, credentials: credentials)
-        try await save(StravaSecrets(credentials: credentials, tokens: result.tokens, athleteName: result.athleteName))
+        try await save(StravaSecrets(credentials: credentials, tokens: result.tokens,
+                                     athleteName: result.athleteName, canUpload: canUpload))
     }
 
     /// Withdraws the app's access on Strava and deletes the tokens. The tokens are
@@ -133,7 +144,8 @@ final class StravaAccount {
         do {
             let fresh = try await task.value
             // Saved straight away: the old refresh token may no longer work.
-            try await save(StravaSecrets(credentials: credentials, tokens: fresh, athleteName: secrets.athleteName))
+            try await save(StravaSecrets(credentials: credentials, tokens: fresh,
+                                         athleteName: secrets.athleteName, canUpload: secrets.canUpload))
             return fresh.accessToken
         } catch StravaError.accessLost {
             await forgetTokens()
@@ -144,9 +156,14 @@ final class StravaAccount {
     // MARK: Reading
 
     private func get<T: Decodable>(_ path: String, query: [URLQueryItem] = []) async throws -> T {
+        try await authorized { try await $0.get(path, query: query, accessToken: $1) }
+    }
+
+    /// Runs a request with a current access token, signing out if Strava no longer accepts it.
+    private func authorized<T>(_ request: (StravaAPI, String) async throws -> T) async throws -> T {
         let token = try await accessToken()
         do {
-            return try await api.get(path, query: query, accessToken: token)
+            return try await request(api, token)
         } catch StravaError.accessLost {
             await forgetTokens()
             throw StravaError.accessLost
@@ -181,5 +198,54 @@ final class StravaAccount {
             // Laps are optional; the activity is still worth showing without them.
         }
         return try Activity(strava: detail, laps: laps, streams: streams)
+    }
+
+    // MARK: Uploading
+
+    /// Posts a FIT file as a new activity and waits for Strava to process it.
+    /// Returns the new activity's ID.
+    func upload(_ file: Data, details: StravaUploadDetails) async throws -> Int64 {
+        try await load()
+        guard isConnected else { throw StravaError.notConnected }
+        guard canUpload else { throw StravaError.missingUploadPermission }
+        var upload = try await authorized { try await $0.upload(file, fields: details.fields, accessToken: $1) }
+        for _ in 0..<30 {
+            if let failure = upload.failure { throw failure }
+            if let id = upload.activityId { return id }
+            try await wait(.seconds(2))
+            do {
+                upload = try await get("uploads/\(upload.id)")
+            } catch StravaError.offline, StravaError.server {
+                continue // the file has arrived, so keep asking
+            } catch StravaError.rateLimited {
+                throw StravaError.stillProcessing
+            }
+        }
+        throw StravaError.stillProcessing
+    }
+}
+
+/// What to post along with an uploaded file.
+struct StravaUploadDetails: Sendable {
+    enum Visibility: String, CaseIterable, Identifiable, Sendable {
+        case standard = "", followers = "followers_only", onlyMe = "only_me"
+        var id: String { rawValue }
+    }
+
+    var name = ""
+    var description = ""
+    var visibility = Visibility.standard
+    var sportType: String?
+    var isTrainer = false
+
+    var fields: [String: String] {
+        var fields = ["data_type": "fit", "external_id": "fitanalyzer-\(UUID().uuidString).fit"]
+        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !name.isEmpty { fields["name"] = name }
+        if !description.isEmpty { fields["description"] = description }
+        if visibility != .standard { fields["visibility"] = visibility.rawValue }
+        if let sportType { fields["sport_type"] = sportType }
+        if isTrainer { fields["trainer"] = "1" }
+        return fields
     }
 }

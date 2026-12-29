@@ -21,12 +21,23 @@ struct StravaActivity: Decodable, Identifiable, Sendable {
     var averageCadence: Double?
     var trainer: Bool?
     var manual: Bool?
+    var description: String?
+    var visibility: String?
 
     var sport: Sport { Sport(stravaType: sportType ?? type) }
     var webURL: URL { Activity.stravaURL(id: id) }
 }
 
+/// What an imported activity remembers of its original on Strava.
+struct StravaDetails: Sendable {
+    var sportType: String?
+    var description: String?
+    var visibility: String?
+    var trainer = false
+}
+
 struct StravaLap: Decodable, Sendable {
+    var startDate: Date?
     var distance: Double?
     var movingTime: Double?
     var elapsedTime: Double?
@@ -80,6 +91,30 @@ extension Sport {
             self = .other(spaced)
         case nil:
             self = .other("Activity")
+        }
+    }
+
+    /// The sport's number in FIT files, where it has a common one.
+    var fitCode: Int? {
+        switch self {
+        case .running: return 1
+        case .cycling: return 2
+        case .swimming: return 5
+        case .walking: return 11
+        case .hiking: return 17
+        case .other: return nil
+        }
+    }
+
+    static func fitSubSportCode(stravaType: String?, trainer: Bool) -> Int? {
+        switch stravaType {
+        case "TrailRun": return 3
+        case "VirtualRun", "VirtualRide": return 58
+        case "MountainBikeRide", "EMountainBikeRide": return 8
+        case "GravelRide": return 46
+        case "Run" where trainer: return 1
+        case "Ride" where trainer: return 6
+        default: return nil
         }
     }
 
@@ -159,7 +194,11 @@ extension Activity {
 
         self.fileID = Activity.fileID(stravaID: detail.id)
         self.stravaID = detail.id
+        self.stravaDetails = StravaDetails(sportType: type, description: detail.description,
+                                           visibility: detail.visibility, trainer: detail.trainer ?? false)
         self.name = detail.name ?? "Strava Activity"
+        self.sportCode = sport.fitCode
+        self.subSportCode = Sport.fitSubSportCode(stravaType: type, trainer: detail.trainer ?? false)
         self.sport = sport
         self.subSport = Sport.stravaSubSportName(type: type, trainer: detail.trainer ?? false)
         self.startTime = detail.startDate
@@ -181,8 +220,14 @@ extension Activity {
         avgCadence = detail.averageCadence.map { $0 * cadenceScale } ?? mean(\.cadence)
         maxCadence = peak(\.cadence)
 
+        let firstSample = samples[0].time
+        var nextStart = 0.0
         laps = stravaLaps.enumerated().map { index, source in
             var lap = Lap(id: index + 1)
+            lap.elapsed = source.elapsedTime
+            if let date = source.startDate { nextStart = max(0, date.timeIntervalSince(firstSample)) }
+            lap.start = nextStart
+            nextStart += source.elapsedTime ?? source.movingTime ?? 0
             lap.time = source.movingTime ?? source.elapsedTime
             lap.distance = source.distance
             if let d = lap.distance, let t = lap.time, d > 0, t > 0 {
