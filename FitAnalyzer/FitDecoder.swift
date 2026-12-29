@@ -21,8 +21,43 @@ struct FitMessage: Sendable {
     var fields: [UInt8: FitValue]
     /// 0-based position, within a chained file, of the recording this came from.
     var recording = 0
+    /// Where the message sits in the file, so it can be copied out unchanged.
+    var raw: FitRawMessage?
 
     func number(_ field: UInt8) -> Double? { fields[field]?.number }
+}
+
+/// The layout shared by a run of messages, exactly as the file defines it.
+final class FitLayout: Sendable {
+    struct Field: Sendable {
+        let number: UInt8
+        let size: Int
+        let baseType: UInt8
+    }
+
+    let globalNumber: UInt16
+    let bigEndian: Bool
+    let fields: [Field]
+    /// Three bytes per developer field: number, size, developer index.
+    let developerFields: [UInt8]
+    let dataSize: Int
+
+    init(globalNumber: UInt16, bigEndian: Bool, fields: [Field], developerFields: [UInt8] = []) {
+        self.globalNumber = globalNumber
+        self.bigEndian = bigEndian
+        self.fields = fields
+        self.developerFields = developerFields
+        dataSize = fields.reduce(0) { $0 + $1.size }
+            + stride(from: 1, to: developerFields.count, by: 3).reduce(0) { $0 + Int(developerFields[$1]) }
+    }
+}
+
+struct FitRawMessage: Sendable {
+    let layout: FitLayout
+    /// The message's contents, as byte positions in the file.
+    let range: Range<Int>
+    /// Its timestamp was packed into the header instead of stored as a field.
+    let compressedTimestamp: Bool
 }
 
 enum FitError: LocalizedError {
@@ -43,20 +78,6 @@ enum FitError: LocalizedError {
 /// developer fields (skipped) and chained files. Truncated files yield whatever
 /// could be read before the cut-off.
 enum FitDecoder {
-    private struct FieldDef {
-        let number: UInt8
-        let size: Int
-        let baseType: UInt8
-    }
-
-    private struct MessageDef {
-        let globalNumber: UInt16
-        let bigEndian: Bool
-        let fields: [FieldDef]
-        let developerBytes: Int
-        var dataSize: Int { fields.reduce(0) { $0 + $1.size } + developerBytes }
-    }
-
     static func decode(_ data: Data) throws -> [FitMessage] {
         let bytes = [UInt8](data)
         var messages: [FitMessage] = []
@@ -84,7 +105,7 @@ enum FitDecoder {
 
     private static func decodeRecords(_ b: [UInt8], from start: Int, to end: Int, recording: Int,
                                       into messages: inout [FitMessage]) {
-        var defs = [MessageDef?](repeating: nil, count: 16)
+        var defs = [FitLayout?](repeating: nil, count: 16)
         var lastTimestamp: Int64 = 0
         var pos = start
 
@@ -103,23 +124,24 @@ enum FitDecoder {
                 let count = Int(b[pos + 4])
                 pos += 5
                 guard pos + count * 3 <= end else { return }
-                var fields: [FieldDef] = []
+                var fields: [FitLayout.Field] = []
                 fields.reserveCapacity(count)
                 for i in 0..<count {
                     let o = pos + i * 3
-                    fields.append(FieldDef(number: b[o], size: Int(b[o + 1]), baseType: b[o + 2]))
+                    fields.append(FitLayout.Field(number: b[o], size: Int(b[o + 1]), baseType: b[o + 2]))
                 }
                 pos += count * 3
-                var devBytes = 0
+                var developerFields: [UInt8] = []
                 if header & 0x20 != 0 {
                     guard pos < end else { return }
                     let devCount = Int(b[pos])
                     pos += 1
                     guard pos + devCount * 3 <= end else { return }
-                    for i in 0..<devCount { devBytes += Int(b[pos + i * 3 + 1]) }
+                    developerFields = Array(b[pos..<pos + devCount * 3])
                     pos += devCount * 3
                 }
-                defs[local] = MessageDef(globalNumber: global, bigEndian: big, fields: fields, developerBytes: devBytes)
+                defs[local] = FitLayout(globalNumber: global, bigEndian: big, fields: fields,
+                                        developerFields: developerFields)
                 continue
             }
 
@@ -129,6 +151,7 @@ enum FitDecoder {
             guard let def = defs[local], pos + def.dataSize <= end else { return }
 
             var message = FitMessage(globalNumber: def.globalNumber, fields: [:], recording: recording)
+            message.raw = FitRawMessage(layout: def, range: pos..<pos + def.dataSize, compressedTimestamp: compressed)
             message.fields.reserveCapacity(def.fields.count)
             var offset = pos
             for field in def.fields {
@@ -153,7 +176,7 @@ enum FitDecoder {
     }
 
     /// Reads the first element of a field. Returns nil for the FIT "invalid" sentinel.
-    private static func readValue(_ b: [UInt8], at off: Int, field: FieldDef, bigEndian: Bool) -> FitValue? {
+    private static func readValue(_ b: [UInt8], at off: Int, field: FitLayout.Field, bigEndian: Bool) -> FitValue? {
         func uint(_ n: Int) -> UInt64? {
             guard field.size >= n else { return nil }
             var v: UInt64 = 0

@@ -5,8 +5,8 @@ import CryptoKit
 /// One point of the recorded track (a FIT `record` message), in SI units.
 struct Sample: Identifiable, Sendable {
     let id: Int
-    let time: Date
-    let elapsed: TimeInterval
+    var time: Date
+    var elapsed: TimeInterval
     /// Elapsed time with pauses (timer stopped) removed.
     var moving: TimeInterval = 0
     var latitude: Double?
@@ -25,13 +25,17 @@ struct Sample: Identifiable, Sendable {
 }
 
 struct Lap: Identifiable, Sendable {
-    let id: Int
+    var id: Int
     var time: TimeInterval?  // moving time
     var distance: Double?
     var avgSpeed: Double?
     var avgHeartRate: Double?
     var avgPower: Double?
     var ascent: Double?
+    /// When the lap began, in seconds after the activity's first sample.
+    var start: TimeInterval = 0
+    /// Time from start to finish, pauses included.
+    var elapsed: TimeInterval?
 }
 
 struct Activity: Identifiable, Sendable {
@@ -40,13 +44,22 @@ struct Activity: Identifiable, Sendable {
     let fileID: String
     /// The activity's ID on Strava, when it was imported from there rather than from a file.
     var stravaID: Int64?
+    /// Details to carry over when an activity imported from Strava is posted back.
+    var stravaDetails: StravaDetails?
+    /// The file this was opened from, so exporting can keep everything it recorded.
+    var fitData: Data?
     let name: String
     let sport: Sport
     /// Variant of the sport, e.g. "Treadmill" or "Virtual"; nil when unremarkable.
     let subSport: String?
-    let startTime: Date?
-    let samples: [Sample]
-    let laps: [Lap]
+    /// The sport and its variant as numbered in FIT files.
+    var sportCode: Int?
+    var subSportCode: Int?
+    var startTime: Date?
+    var samples: [Sample]
+    var laps: [Lap]
+    /// How recorded times map to the times shown, after stopped time has been removed.
+    var timeline: Timeline?
 
     var distance: Double?
     var elapsedTime: TimeInterval?
@@ -74,7 +87,9 @@ struct Activity: Identifiable, Sendable {
         let data = try Data(contentsOf: url)
         let messages = try FitDecoder.decode(data)
         let fileID = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
-        return try Activity(messages: messages, fileID: fileID, name: url.deletingPathExtension().lastPathComponent)
+        var activity = try Activity(messages: messages, fileID: fileID, name: url.deletingPathExtension().lastPathComponent)
+        activity.fitData = data
+        return activity
     }
 
     init(messages: [FitMessage], fileID: String, name: String) throws {
@@ -157,6 +172,8 @@ struct Activity: Identifiable, Sendable {
         self.fileID = fileID
         self.name = name
         self.sport = sport
+        self.sportCode = sportCode.map { Int($0) }
+        self.subSportCode = (sessions.first?.number(6) ?? sportMessage?.number(1)).map { Int($0) }
         self.subSport = sessions.first?.number(6).flatMap { Sport.subSportName(Int($0)) }
         self.samples = samples
         self.startTime = sessions.first?.number(2).map { Date(timeIntervalSince1970: $0 + fitEpoch) } ?? samples.first?.time
@@ -178,8 +195,14 @@ struct Activity: Identifiable, Sendable {
         avgCadence = single?.number(18).map { $0 * cadenceScale } ?? mean(\.cadence)
         maxCadence = single?.number(19).map { $0 * cadenceScale } ?? peak(\.cadence)
 
+        let firstSample = firstTime?.timeIntervalSince1970
+        var nextStart = 0.0
         laps = lapMessages.enumerated().map { index, m in
             var lap = Lap(id: index + 1)
+            lap.elapsed = m.number(7).map { $0 / 1000 }
+            if let start = m.number(2), let firstSample { nextStart = max(0, start + fitEpoch - firstSample) }
+            lap.start = nextStart
+            nextStart += lap.elapsed ?? m.number(8).map { $0 / 1000 } ?? 0
             // Timer time excludes pauses, so it agrees with the lap's pace.
             lap.time = (m.number(8) ?? m.number(7)).map { $0 / 1000 }
             lap.distance = m.number(9).map { $0 / 100 }

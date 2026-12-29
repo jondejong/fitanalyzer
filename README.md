@@ -1,8 +1,8 @@
 # FitAnalyzer
 
-A Mac app for looking at `.fit` activity files — the format written by Garmin watches, Zwift and most other fitness devices and apps. Open a file to see its summary, route and charts, then cut the activity into your own laps to compare intervals.
+A Mac app for looking at `.fit` activity files — the format written by Garmin watches, Zwift and most other fitness devices and apps. Open a file to see its summary, route and charts, then cut the activity into your own laps to compare intervals. You can also remove stopped time, and save the result as a new `.fit` file or post it to Strava.
 
-Files are only read, never modified. The app talks to the internet only for map tiles from Apple Maps and, if you connect your account, to read your own activities from Strava.
+The files you open are never modified; edits are only written to new files you export. The app talks to the internet only for map tiles from Apple Maps and, if you connect your account, to read your own activities from Strava and upload the ones you choose.
 
 ## Requirements
 
@@ -27,7 +27,7 @@ Press ⌘U in Xcode, or run:
 xcodebuild test -project FitAnalyzer.xcodeproj -scheme FitAnalyzer -destination 'platform=macOS'
 ```
 
-The tests in `FitAnalyzerTests/` cover the FIT decoder and the lap math. GitHub Actions builds the app and runs them on every pull request.
+The tests in `FitAnalyzerTests/` cover reading and writing FIT files, the lap math, removing stopped time, and the Strava connection. GitHub Actions builds the app and runs them on every pull request.
 
 ## Opening activities
 
@@ -37,7 +37,7 @@ Any of these work:
 - Drag one or more `.fit` files onto the window
 - In Finder, right-click a `.fit` file and choose **Open With › FitAnalyzer**
 
-Every opened activity is listed in the sidebar. Click one to view it; right-click it and choose **Remove** to close it. Activities are not kept between launches, but the laps you define for them are.
+Every opened activity is listed in the sidebar. Click one to view it; right-click it and choose **Remove** to close it. Activities are not kept between launches, but the laps you define for them, and your choice about stopped time, are.
 
 The **Metric / Imperial** switch in the toolbar changes units everywhere. Runs, walks and hikes show pace; other sports show speed.
 
@@ -52,7 +52,7 @@ Strava requires every app to have its own API key, and creating one needs a Stra
 1. On Strava's website, open [API settings](https://www.strava.com/settings/api). If you already have an application there, use it: Strava shows your existing one instead of offering to create another. Otherwise create one; any name (without "Strava" in it) and website will do.
 2. Leave **Authorization Callback Domain** as it is. Strava always accepts `localhost`, which is what FitAnalyzer uses, so an existing application keeps working for whatever else uses it. For a new application, enter `localhost`.
 3. In FitAnalyzer, open **Settings** (⌘,), paste the **Client ID** and **Client Secret**, and click **Save Key**.
-4. Click **Connect with Strava**, sign in on Strava's page and approve access. FitAnalyzer never sees your password and asks only to read your activities.
+4. Click **Connect with Strava**, sign in on Strava's page and approve access. FitAnalyzer never sees your password and asks only to read your activities. Permission to upload is requested separately, the first time you upload.
 
 The key and sign-in are stored only in your Mac's Keychain. They are never written to the app's preferences or to this repository, so there is no key file to keep out of git. macOS may ask for permission to use the Keychain item, particularly after rebuilding the app in Xcode.
 
@@ -63,6 +63,28 @@ The key and sign-in are stored only in your Mac's Keychain. They are never writt
 Choose **File › Import from Strava…** (⇧⌘I) or the toolbar button, select one or more activities and click **Import**. **Load More** shows older activities. Imported activities appear in the sidebar like opened files, and laps you define for them come back when you import the same activity again. Laps are not shared between an imported activity and its `.fit` file.
 
 Strava allows about 100 requests every 15 minutes and 1,000 a day; each import uses three.
+
+## Removing stopped time
+
+The **Stopped Time** menu (scissors) in the toolbar shows how much time each choice would remove:
+
+- **Remove at the End** cuts everything after you last moved, such as forgetting to stop the watch.
+- **Remove Everywhere** also takes out stops along the way and closes the gaps, so everything after a stop moves earlier and elapsed time equals moving time.
+- **Keep Everything** goes back to the original.
+
+Stopped time means pauses, plus standing still (slower than 0.3 m/s) for 10 seconds or more while the timer was running. For swims, and activities without distance, only pauses count. Distances don't change, so your laps stay in place. The choice applies to both tabs, exports and uploads, and is remembered for each file.
+
+## Exporting
+
+**File › Export as FIT…** (⌘E) saves the activity as shown, with stopped time removed and the laps from the Intervals tab in the current unit. If you haven't made any there, the recorded laps are used.
+
+Points recorded in the original file keep everything they held, including measurements this app doesn't show, such as temperature. Device information is kept too. Laps and totals are written afresh, and other summaries in the original, such as time in heart rate zones, are left out because they would no longer match. Activities imported from Strava contain only what Strava provides.
+
+## Uploading to Strava
+
+**File › Upload to Strava…** (⇧⌘U) posts the activity as shown. The first time, Strava asks you to allow uploads.
+
+Strava doesn't let apps change the recorded data of an existing activity, or delete one, so an upload always creates a new activity. If the original is on Strava, the upload is refused as a duplicate until you delete the original there. Deleting it also removes its kudos, comments and photos and can't be undone, so export a `.fit` file first.
 
 ## Overview tab
 
@@ -106,13 +128,16 @@ Selecting rows in the table highlights those laps in both charts.
 |---|---|
 | `FitAnalyzer/FitDecoder.swift` | Decodes the FIT binary format into messages |
 | `FitAnalyzer/Activity.swift` | Builds an activity (samples, laps, summary) from decoded messages |
+| `FitAnalyzer/StoppedTime.swift` | Finds and removes pauses and standing time |
+| `FitAnalyzer/FitEncoder.swift`, `FitFile.swift` | Writes an edited activity as a new FIT file |
 | `FitAnalyzer/Intervals.swift` | Cuts an activity into laps at arbitrary distances |
-| `FitAnalyzer/SavedLaps.swift` | Keeps user-defined laps between launches |
+| `FitAnalyzer/SavedLaps.swift` | Keeps user-defined laps and stopped-time choices between launches |
 | `FitAnalyzer/SecretStore.swift` | Keychain storage for the Strava key and sign-in |
 | `FitAnalyzer/StravaAPI.swift` | Strava's addresses, sign-in exchange and error handling |
-| `FitAnalyzer/StravaAccount.swift` | The connected account: tokens, refresh, reading activities |
+| `FitAnalyzer/StravaAccount.swift` | The connected account: tokens, refresh, reading and uploading activities |
 | `FitAnalyzer/StravaActivity.swift` | Builds an activity from Strava's data |
 | `FitAnalyzer/StravaSettingsView.swift`, `StravaImportView.swift` | Settings window and import sheet |
+| `FitAnalyzer/StravaUploadView.swift` | Upload sheet |
 | `FitAnalyzer/ContentView.swift` | Window, sidebar and file opening |
 | `FitAnalyzer/ActivityDetailView.swift` | Overview tab |
 | `FitAnalyzer/IntervalsView.swift`, `IntervalCharts.swift` | Intervals tab |

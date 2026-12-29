@@ -15,7 +15,7 @@ struct ContentView: View {
         NavigationSplitView {
             List(selection: $store.selection) {
                 ForEach(store.activities) { activity in
-                    ActivityRow(activity: activity, units: units)
+                    ActivityRow(activity: store.edited(activity), units: units)
                         .tag(activity.id)
                         .contextMenu {
                             Button("Remove", role: .destructive) { store.remove(activity) }
@@ -30,7 +30,7 @@ struct ContentView: View {
                 }
             }
         } detail: {
-            if let activity = store.selectedActivity {
+            if let activity = store.editedActivity {
                 ActivityDetailView(activity: activity, units: units)
                     .id(activity.id)
             } else {
