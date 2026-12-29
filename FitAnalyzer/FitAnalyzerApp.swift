@@ -37,8 +37,8 @@ final class ActivityStore {
     var activities: [Activity] = []
     var selection: Activity.ID?
     var isImporting = false
-    /// User-defined lap boundaries per activity, in metres from the start. Not saved to disk.
-    var intervalSplits: [Activity.ID: [Double]] = [:]
+    /// User-defined laps. These outlive `activities`: removing one keeps its laps for next time.
+    var savedLaps = SavedLaps()
     var errorMessage: String?
 
     var selectedActivity: Activity? {
@@ -63,7 +63,6 @@ final class ActivityStore {
 
     func remove(_ activity: Activity) {
         activities.removeAll { $0.id == activity.id }
-        intervalSplits[activity.id] = nil
         if selection == activity.id { selection = activities.last?.id }
     }
 }
