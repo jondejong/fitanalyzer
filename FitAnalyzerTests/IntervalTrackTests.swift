@@ -117,6 +117,49 @@ struct LapTests {
     }
 }
 
+/// Files that chain several recordings, which usually each count distance from 0.
+struct ChainedRecordingTests {
+    /// One recording, sampled every 10 s, with the timer started and stopped at its ends.
+    private func recording(_ index: Int, startingAt start: Int64, distances: [Double]) -> [FitMessage] {
+        let end = start + Int64(distances.count - 1) * 10
+        var messages = [timerEvent(at: start, type: 0)]
+        for (i, metres) in distances.enumerated() {
+            messages.append(record(at: start + Int64(i) * 10, metres: metres))
+        }
+        messages.append(timerEvent(at: end, type: 4))
+        for i in messages.indices { messages[i].recording = index }
+        return messages
+    }
+
+    private func distances(from start: Double = 0, to end: Double, by step: Double) -> [Double] {
+        Array(stride(from: start, through: end, by: step))
+    }
+
+    /// 1000 m at 5 m/s, a 10-minute break, then 600 m at 2.5 m/s.
+    @Test(arguments: [0.0, 1000]) // the second recording restarts, or carries on
+    func secondRecordingFollowsTheFirst(secondStart: Double) throws {
+        let track = try track(
+            recording(0, startingAt: 0, distances: distances(to: 1000, by: 50))
+                + recording(1, startingAt: 800, distances: distances(from: secondStart, to: secondStart + 600, by: 25)))
+        let laps = track.laps(splits: track.splits(every: 400))
+        #expect(laps.map(\.distance) == [400, 400, 400, 400])
+        #expect(laps.map(\.time) == [80, 80, 120, 160])
+    }
+
+    @Test func distanceKeepsAddingUpOverManyRecordings() throws {
+        let track = try track((0..<3).flatMap {
+            recording($0, startingAt: Int64($0) * 1000, distances: distances(to: 600, by: 25))
+        })
+        let laps = track.laps(splits: track.splits(every: 600))
+        #expect(laps.map(\.distance) == [600, 600, 600])
+        #expect(laps.map(\.time) == [240, 240, 240])
+    }
+
+    @Test func dipWithinARecordingIsNotARestart() throws {
+        #expect(try track(recording(0, startingAt: 0, distances: [0, 50, 49.5, 100])).totalDistance == 100)
+    }
+}
+
 struct SplitTests {
     @Test func evenSplitsStopBeforeTheEnd() throws {
         #expect(try steadyTrack().splits(every: 250) == [250, 500, 750])

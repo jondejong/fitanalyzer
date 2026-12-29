@@ -14,7 +14,7 @@ struct Sample: Identifiable, Sendable {
     var altitude: Double?   // m
     var heartRate: Double?  // bpm
     var cadence: Double?    // rpm, or steps/min for foot sports
-    var distance: Double?   // m
+    var distance: Double?   // m from the start of the activity
     var speed: Double?      // m/s
     var power: Double?      // W
 
@@ -93,6 +93,12 @@ struct Activity: Identifiable, Sendable {
         var firstTime: Date?
         var pausedTotal: TimeInterval = 0
         var stoppedAt: Double?
+        // In a chained file each recording usually counts distance from 0 again, so
+        // carry the distance covered so far into the next one. Only a new recording can
+        // restart it: a small dip within a recording is just noise.
+        var distanceOffset = 0.0
+        var lastDistance = 0.0
+        var distanceRecording = 0
         for m in messages where m.globalNumber == 20 || m.globalNumber == 21 {
             guard let ts = m.number(253) else { continue }
             if m.globalNumber == 21 {
@@ -116,7 +122,14 @@ struct Activity: Identifiable, Sendable {
             s.altitude = (m.number(78) ?? m.number(2)).map { $0 / 5 - 500 }
             s.heartRate = m.number(3)
             s.cadence = m.number(4).map { $0 * cadenceScale }
-            s.distance = m.number(5).map { $0 / 100 }
+            if let recorded = m.number(5).map({ $0 / 100 }) {
+                if m.recording != distanceRecording {
+                    distanceRecording = m.recording
+                    if recorded + distanceOffset < lastDistance { distanceOffset = lastDistance }
+                }
+                lastDistance = recorded + distanceOffset
+                s.distance = lastDistance
+            }
             s.speed = (m.number(73) ?? m.number(6)).map { $0 / 1000 }
             s.power = m.number(7)
             let pausedNow = stoppedAt.map { max(0, ts - $0) } ?? 0

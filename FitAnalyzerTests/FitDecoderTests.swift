@@ -67,6 +67,7 @@ struct FitFileTests {
         let messages = try FitDecoder.decode(
             file(definition([heartRate]), [0, 150]) + file(definition([heartRate]), [0, 160]))
         #expect(messages.map { $0.int(3) } == [150, 160])
+        #expect(messages.map(\.recording) == [0, 1])
     }
 
     @Test func truncatedFileKeepsCompleteMessages() throws {
@@ -174,5 +175,18 @@ struct DecodedActivityTests {
         let laps = IntervalTrack(activity).laps(splits: [400])
         #expect(laps.map(\.time) == [100, 200])
         #expect(laps.map(\.avgHeartRate) == [130, 160])
+    }
+
+    @Test func chainedFilesCanBeCutIntoLaps() throws {
+        func record(_ time: UInt32, metres: UInt32) -> [UInt8] {
+            [0] + little(time) + little(metres * 100)
+        }
+        let fields: [Field] = [timestamp, (5, 4, 0x86)]
+        let data = file(definition(fields), record(1000, metres: 0), record(1100, metres: 500))
+            + file(definition(fields), record(1100, metres: 0), record(1300, metres: 400))
+        let activity = try Activity(messages: FitDecoder.decode(data), fileID: "test", name: "Test")
+        let laps = IntervalTrack(activity).laps(splits: [500])
+        #expect(laps.map(\.distance) == [500, 400])
+        #expect(laps.map(\.time) == [100, 200])
     }
 }

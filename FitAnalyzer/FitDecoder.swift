@@ -19,6 +19,8 @@ enum FitValue: Sendable {
 struct FitMessage: Sendable {
     let globalNumber: UInt16
     var fields: [UInt8: FitValue]
+    /// 0-based position, within a chained file, of the recording this came from.
+    var recording = 0
 
     func number(_ field: UInt8) -> Double? { fields[field]?.number }
 }
@@ -59,6 +61,7 @@ enum FitDecoder {
         let bytes = [UInt8](data)
         var messages: [FitMessage] = []
         var pos = 0
+        var recording = 0
 
         while bytes.count - pos >= 12 {
             let headerSize = Int(bytes[pos])
@@ -70,7 +73,8 @@ enum FitDecoder {
                 | Int(bytes[pos + 6]) << 16 | Int(bytes[pos + 7]) << 24
             let start = pos + headerSize
             let end = min(start + dataSize, bytes.count)
-            decodeRecords(bytes, from: start, to: end, into: &messages)
+            decodeRecords(bytes, from: start, to: end, recording: recording, into: &messages)
+            recording += 1
             pos = start + dataSize + 2 // skip trailing CRC
         }
 
@@ -78,7 +82,8 @@ enum FitDecoder {
         return messages
     }
 
-    private static func decodeRecords(_ b: [UInt8], from start: Int, to end: Int, into messages: inout [FitMessage]) {
+    private static func decodeRecords(_ b: [UInt8], from start: Int, to end: Int, recording: Int,
+                                      into messages: inout [FitMessage]) {
         var defs = [MessageDef?](repeating: nil, count: 16)
         var lastTimestamp: Int64 = 0
         var pos = start
@@ -123,7 +128,7 @@ enum FitDecoder {
             let local = compressed ? Int((header >> 5) & 0x03) : Int(header & 0x0F)
             guard let def = defs[local], pos + def.dataSize <= end else { return }
 
-            var message = FitMessage(globalNumber: def.globalNumber, fields: [:])
+            var message = FitMessage(globalNumber: def.globalNumber, fields: [:], recording: recording)
             message.fields.reserveCapacity(def.fields.count)
             var offset = pos
             for field in def.fields {
