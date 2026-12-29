@@ -16,7 +16,7 @@ private func timerEvent(at time: Int64, type: Int64) -> FitMessage {
 }
 
 private func track(_ messages: [FitMessage]) throws -> IntervalTrack {
-    IntervalTrack(try Activity(messages: messages, name: "Test"))
+    IntervalTrack(try Activity(messages: messages, fileID: "test", name: "Test"))
 }
 
 /// 1000 m in 300 s, recorded every 100 m. Heart rate climbs from 100 to 200 bpm
