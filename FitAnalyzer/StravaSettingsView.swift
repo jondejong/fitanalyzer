@@ -23,8 +23,8 @@ struct StravaSettingsView: View {
             Section {
                 VStack(alignment: .leading, spacing: 6) {
                     Text("Strava asks every app for its own key. You create one once, on Strava's website:")
-                    Text("1. Open Strava's API settings and create an application. Any name and website will do, as long as the name doesn't include \u{201C}Strava\u{201D}.")
-                    Text("2. Set **Authorization Callback Domain** to `localhost`.")
+                    Text("1. Open Strava's API settings. If you already have an application there, use it. Otherwise create one; any name and website will do, as long as the name doesn't include \u{201C}Strava\u{201D}.")
+                    Text("2. For a new application, set **Authorization Callback Domain** to `localhost`. An existing one can keep its setting.")
                     Text("3. Copy the **Client ID** and **Client Secret** into the fields below.")
                     Link("Open Strava's API Settings", destination: Self.apiSettingsURL)
                 }

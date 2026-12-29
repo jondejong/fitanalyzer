@@ -49,8 +49,8 @@ FitAnalyzer can import activities straight from your Strava account. Strava's AP
 
 Strava requires every app to have its own API key, and creating one needs a Strava subscription.
 
-1. On Strava's website, open [API settings](https://www.strava.com/settings/api) and create an application. Any name (without "Strava" in it) and website will do.
-2. Set **Authorization Callback Domain** to `localhost`.
+1. On Strava's website, open [API settings](https://www.strava.com/settings/api). If you already have an application there, use it: Strava shows your existing one instead of offering to create another. Otherwise create one; any name (without "Strava" in it) and website will do.
+2. Leave **Authorization Callback Domain** as it is. Strava always accepts `localhost`, which is what FitAnalyzer uses, so an existing application keeps working for whatever else uses it. For a new application, enter `localhost`.
 3. In FitAnalyzer, open **Settings** (⌘,), paste the **Client ID** and **Client Secret**, and click **Save Key**.
 4. Click **Connect with Strava**, sign in on Strava's page and approve access. FitAnalyzer never sees your password and asks only to read your activities.
 
