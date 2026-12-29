@@ -22,9 +22,12 @@ private func track(_ messages: [FitMessage]) throws -> IntervalTrack {
 /// 1000 m in 300 s, recorded every 100 m. Heart rate climbs from 100 to 200 bpm
 /// and speed from 2 to 3 m/s, so each sample can be told apart.
 private func steadyTrack() throws -> IntervalTrack {
-    try track((0...10).map { i in
-        record(at: Int64(i * 30), metres: Double(i * 100), heartRate: Int64(100 + i * 10), speed: 2 + Double(i) / 10)
-    })
+    var messages: [FitMessage] = []
+    for i in 0...10 {
+        let speed = 2 + Double(i) / 10
+        messages.append(record(at: Int64(i * 30), metres: Double(i * 100), heartRate: Int64(100 + i * 10), speed: speed))
+    }
+    return try track(messages)
 }
 
 private func isClose(_ a: Double?, _ b: Double) -> Bool {

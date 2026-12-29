@@ -30,9 +30,13 @@ private func little<T: FixedWidthInteger>(_ value: T) -> [UInt8] {
 /// Wraps records in a FIT header and trailing CRC (zero: the decoder does not check it).
 private func file(_ records: [UInt8]..., headerSize: UInt8 = 14) -> Data {
     let body = records.flatMap { $0 }
-    var bytes: [UInt8] = [headerSize, 0x20, 0, 0] + little(UInt32(body.count)) + Array(".FIT".utf8)
+    var bytes: [UInt8] = [headerSize, 0x20, 0, 0]
+    bytes += little(UInt32(body.count))
+    bytes += Array(".FIT".utf8)
     bytes += [UInt8](repeating: 0, count: Int(headerSize) - 12)
-    return Data(bytes + body + [0, 0])
+    bytes += body
+    bytes += [0, 0]
+    return Data(bytes)
 }
 
 private extension FitMessage {
