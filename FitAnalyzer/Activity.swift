@@ -38,6 +38,8 @@ struct Activity: Identifiable, Sendable {
     let id = UUID()
     /// SHA-256 of the file's contents, so a file is recognised after being moved or renamed.
     let fileID: String
+    /// The activity's ID on Strava, when it was imported from there rather than from a file.
+    var stravaID: Int64?
     let name: String
     let sport: Sport
     /// Variant of the sport, e.g. "Treadmill" or "Virtual"; nil when unremarkable.

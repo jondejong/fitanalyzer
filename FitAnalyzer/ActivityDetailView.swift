@@ -68,6 +68,13 @@ struct ActivityDetailView: View {
                         .foregroundStyle(.secondary)
                 }
             }
+            if let url = activity.stravaURL {
+                Spacer()
+                Link("View on Strava", destination: url)
+                    .bold()
+                    .foregroundStyle(Color.strava)
+                    .help("Open this activity on strava.com, where its original file can be exported")
+            }
         }
     }
 
