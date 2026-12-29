@@ -19,6 +19,16 @@ open FitAnalyzer.xcodeproj
 
 Then press Run (⌘R) in Xcode. The app is signed to run locally, so no developer account is needed.
 
+## Tests
+
+Press ⌘U in Xcode, or run:
+
+```bash
+xcodebuild test -project FitAnalyzer.xcodeproj -scheme FitAnalyzer -destination 'platform=macOS'
+```
+
+The tests in `FitAnalyzerTests/` cover the FIT decoder and the lap math. GitHub Actions builds the app and runs them on every pull request.
+
 ## Opening activities
 
 Any of these work:
@@ -79,5 +89,6 @@ Selecting rows in the table highlights those laps in both charts.
 | `FitAnalyzer/ActivityDetailView.swift` | Overview tab |
 | `FitAnalyzer/IntervalsView.swift`, `IntervalCharts.swift` | Intervals tab |
 | `FitAnalyzer/Units.swift` | Unit conversion and formatting |
+| `FitAnalyzerTests/` | Unit tests |
 
 Sample `.fit` files for local testing go in `test-data/`, which is ignored by git because activity files usually contain personal GPS tracks.
